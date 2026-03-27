@@ -58,6 +58,7 @@ export async function callAgentWithRetry<TSchema extends z.ZodTypeAny>(
       model,
       messages,
       temperature: 0.2,
+      response_format: { type: "json_object" },
     });
 
     const content = completion.choices[0]?.message?.content ?? "";

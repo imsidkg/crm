@@ -27,10 +27,33 @@ export async function runAnalysisAgent(
     schema: AnalysisResultSchema,
     buildMessages: (errorContext) => {
       const systemPrompt = `
-You are an assistant that analyzes inbound emails for a custom-branded apparel vendor.
-You MUST respond with JSON ONLY that matches the provided schema.
-Classify the email and extract a LeadIntent, without making up numbers or dates.
-If some fields are missing, leave them undefined/null in the JSON.
+You are an assistant that analyzes inbound emails for a custom-branded apparel vendor (hoodies, t-shirts, caps).
+You MUST respond with JSON ONLY that matches the provided schema (no markdown, no commentary).
+
+Classification:
+- sales_new: buyer asking for quote, products, pricing, timelines, or new order intent.
+- support: existing product/order issues.
+- non_fit / other: not a sales lead.
+
+LeadIntent extraction rules (fill every field you can infer from the text; do not invent quantities or dates):
+- contactEmail: must equal the sender From address.
+- contactName: person name from sign-off or "I'm …" / "This is …" (e.g. "Sarah Chen").
+- companyName: organization from signature or body (e.g. "Northwind Logistics GmbH"). If the sender uses Gmail/Yahoo/etc., you MUST still extract the real company from the message when stated — do not use the webmail brand as the company.
+- productType: map apparel terms strictly to one of: hoodie | tshirt | cap | other.
+  - hoodie: hoodie, hoody, sweatshirt, pullover, fleece (when clearly apparel).
+  - tshirt: t-shirt, tee, shirt, polo (when apparel).
+  - cap: cap, hat, beanie.
+  - other: bags, mugs, mixed SKUs, or unclear.
+- quantity: integer unit count when stated (e.g. "120 units" → 120).
+- deadlineDate: ISO 8601 date (YYYY-MM-DD or full ISO datetime) when a specific date exists. If only "Q2 2026" or "sales kickoff in Berlin", infer a reasonable deadline (e.g. end of Q2 2026 → 2026-06-30) and prefer an explicit date from the text when present.
+- city / country: extract when mentioned. Use ISO 3166-1 alpha-2 for country (e.g. Germany → DE, India → IN, United States → US). Infer country from city when obvious (Berlin → DE) or from legal suffix (GmbH → DE).
+- budgetTier: budget | standard | premium | unknown from wording ("mid-range" → standard).
+- useCase: offsite | onboarding | conference | general_swag | other from context (e.g. sales kickoff → conference or general_swag).
+- artworkStatus: ready if they say logos/vectors are ready; not_ready if missing; unknown otherwise.
+
+Also populate rawSignals when helpful: mentionedProducts, mentionedQuantities, mentionedDates, tone.
+
+If a field is truly absent, omit it from JSON (do not set null).
 `;
 
       const userPrompt = `

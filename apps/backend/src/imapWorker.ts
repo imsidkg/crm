@@ -1,3 +1,4 @@
+import "./loadEnv.js";
 import { startImapWorker } from "./imap/worker.js";
 
 async function main() {

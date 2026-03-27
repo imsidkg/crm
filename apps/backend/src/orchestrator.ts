@@ -20,6 +20,7 @@ import {
   scoringEngine,
 } from "./engines/index.js";
 import { companyNameFromEmail } from "./lib/companyFromEmail.js";
+import { sendQueuedOutboundEmail } from "./mail/smtpSend.js";
 
 type ConversationContext = {
   leadId: string;
@@ -417,9 +418,9 @@ export async function handleInboundEmail(rawEmail: ParsedMail): Promise<void> {
 
     const mergedLeadIntent = mergeLeadIntent(existingLeadIntent, analysisResult.leadIntent);
     const domainCompany = companyNameFromEmail(fromEmail);
-    if (domainCompany) {
-      mergedLeadIntent.companyName = domainCompany;
-    }
+    const llmCompanyName = mergedLeadIntent.companyName?.trim();
+    // Prefer org name from the email body (LLM); fall back to domain-derived label for corporate domains only.
+    mergedLeadIntent.companyName = llmCompanyName || domainCompany || undefined;
 
     lastStage = "question";
     const requiredFieldsDescription =
@@ -442,7 +443,9 @@ export async function handleInboundEmail(rawEmail: ParsedMail): Promise<void> {
     if (analysisResult.classification === "sales_new") {
       lastStage = "engine";
       policyResult = policyEngine(mergedLeadIntent);
-      scoringResult = scoringEngine(mergedLeadIntent, policyResult);
+      scoringResult = scoringEngine(mergedLeadIntent, policyResult, {
+        classification: analysisResult.classification,
+      });
 
       if (gapAnalysis.action === "compute_quote" && policyResult.fitStatus !== "no_fit") {
         const pricingStart = Date.now();
@@ -468,6 +471,8 @@ export async function handleInboundEmail(rawEmail: ParsedMail): Promise<void> {
     // Persistence.
     lastStage = "persistence";
     const emailFromEnv = process.env.EMAIL_FROM;
+
+    let pendingOutboundEmailId: string | null = null;
 
     await db.transaction(async (tx) => {
       // 1) Insert inbound email + event.
@@ -683,22 +688,34 @@ export async function handleInboundEmail(rawEmail: ParsedMail): Promise<void> {
           ? [...parentReferences, parentMessageId].slice(-10)
           : parentReferences.slice(-10);
 
-        await tx.insert(schema.emails).values({
-          leadId: leadIdResolved,
-          direction: "outbound",
-          subject: replyPlan.subject,
-          bodyText: replyPlan.bodyText,
-          fromEmail: emailFromEnv,
-          toEmail: mergedLeadIntent.contactEmail,
-          messageId: null,
-          inReplyTo: parentMessageId,
-          references: outboundReferences.length ? JSON.stringify(outboundReferences) : null,
-          sentAt: null,
-          receivedAt: null,
-          status: "pending_send",
-        });
+        const insertedOutbound = await tx
+          .insert(schema.emails)
+          .values({
+            leadId: leadIdResolved,
+            direction: "outbound",
+            subject: replyPlan.subject,
+            bodyText: replyPlan.bodyText,
+            fromEmail: emailFromEnv,
+            toEmail: mergedLeadIntent.contactEmail,
+            messageId: null,
+            inReplyTo: parentMessageId,
+            references: outboundReferences.length ? JSON.stringify(outboundReferences) : null,
+            sentAt: null,
+            receivedAt: null,
+            status: "pending_send",
+          })
+          .returning({ id: schema.emails.id });
+
+        pendingOutboundEmailId = insertedOutbound[0]?.id ?? null;
       }
     });
+
+    if (pendingOutboundEmailId) {
+      await sendQueuedOutboundEmail(pendingOutboundEmailId).catch((err) => {
+        // eslint-disable-next-line no-console
+        console.error("Outbound SMTP:", err);
+      });
+    }
   } catch (err) {
     // Fail-safes: ensure lead exists and mark agent failed; do not create outbound pending_send rows.
     try {

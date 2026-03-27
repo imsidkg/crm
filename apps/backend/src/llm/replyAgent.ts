@@ -83,7 +83,7 @@ ScoringResult (may be null):
 ${JSON.stringify(scoringResult, null, 2)}
 
 Your job:
-- Decide whether to send an email (sendEmail boolean).
+- Set sendEmail to **true** whenever the customer should receive this reply (follow-up questions, quote summary, next steps, or acknowledgment of their RFQ). Set sendEmail to **false** only when no human reply is appropriate (e.g. obvious newsletter with no sales action).
 - Choose a clear subject line.
 - Write bodyText as a complete email body (but do NOT include JSON or markdown).
 - Tone:

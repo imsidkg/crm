@@ -1,5 +1,61 @@
 import { z } from "zod";
 
+/** Maps model output to our enum when it uses aliases (e.g. "sales", "marketing"). */
+export function normalizeAnalysisClassification(
+  input: unknown,
+): "sales_new" | "support" | "non_fit" | "other" {
+  if (typeof input !== "string") return "other";
+  const s = input.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (s === "sales_new" || s === "support" || s === "non_fit" || s === "other") {
+    return s;
+  }
+  if (
+    s === "sales" ||
+    s === "new_sales" ||
+    s === "lead" ||
+    s === "inquiry" ||
+    s === "qualified_lead"
+  ) {
+    return "sales_new";
+  }
+  if (s === "nonfit" || s === "not_a_fit") {
+    return "non_fit";
+  }
+  if (
+    s === "marketing" ||
+    s === "newsletter" ||
+    s === "promotional" ||
+    s === "promo" ||
+    s === "spam"
+  ) {
+    return "non_fit";
+  }
+  if (s === "customer_support" || s === "help" || s === "ticket") {
+    return "support";
+  }
+  return "other";
+}
+
+/** LLM often returns quantity mentions as strings; normalize to numbers. */
+function parseMentionedQuantities(
+  input: unknown,
+): number[] | undefined {
+  if (input === undefined || input === null) return undefined;
+  if (!Array.isArray(input)) return undefined;
+  const out: number[] = [];
+  for (const x of input) {
+    if (typeof x === "number" && Number.isFinite(x)) {
+      out.push(x);
+      continue;
+    }
+    if (typeof x === "string") {
+      const n = Number(x.replace(/,/g, "").trim());
+      if (Number.isFinite(n)) out.push(n);
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 export const LeadIntentSchema = z.object({
   leadId: z.string().optional(),
   companyName: z.string().optional(),
@@ -21,13 +77,17 @@ export const LeadIntentSchema = z.object({
 });
 
 export const AnalysisResultSchema = z.object({
-  classification: z.enum(["sales_new", "support", "non_fit", "other"]),
+  classification: z
+    .unknown()
+    .transform((v) => normalizeAnalysisClassification(v)),
   /** Model may return null for newsletters / non-sales mail; callers normalize. */
   leadIntent: LeadIntentSchema.nullable(),
   rawSignals: z
     .object({
       mentionedProducts: z.array(z.string()).optional(),
-      mentionedQuantities: z.array(z.number()).optional(),
+      mentionedQuantities: z
+        .unknown()
+        .transform((v) => parseMentionedQuantities(v)),
       mentionedDates: z.array(z.string()).optional(),
       tone: z.enum(["neutral", "urgent", "complaint", "informational"]).optional(),
     })

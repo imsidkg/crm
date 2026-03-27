@@ -3,39 +3,37 @@ import { simpleParser } from "mailparser";
 import type { ParsedMail } from "mailparser";
 
 import { getImapConfig } from "./config.js";
-import { getLastCheckedAt, setLastCheckedAt } from "./state.js";
 import { handleInboundEmail } from "../orchestrator.js";
 
-const POLL_INTERVAL_MS = 60_000; // 60 seconds
-/** After the first poll, use this lookback window so we do not miss mail if the worker was down. */
-const INITIAL_LOOKBACK_HOURS = 0.5;
+const POLL_INTERVAL_MS = 60_000;
 
 function toImapSinceDateArg(date: Date): string {
-  // IMAP expects a string like `Mon, 01 Jan 2024 00:00:00 GMT`.
   return date.toUTCString();
 }
 
-function computeSinceBoundary(lastCheckedAt: Date | null): Date {
-  if (!lastCheckedAt) {
-    // First run: do not ingest historical INBOX mail; only messages arriving after this
-    // moment (next polls use lastCheckedAt). Optional backlog via env for testing.
-    const backlogHours = Number(process.env.IMAP_INITIAL_LOOKBACK_HOURS ?? "");
-    if (Number.isFinite(backlogHours) && backlogHours > 0) {
-      return new Date(Date.now() - backlogHours * 60 * 60 * 1000);
-    }
-    return new Date();
-  }
-  const lookbackMs = INITIAL_LOOKBACK_HOURS * 60 * 60 * 1000;
-  const lookbackBoundary = new Date(Date.now() - lookbackMs);
-  return lastCheckedAt > lookbackBoundary ? lastCheckedAt : lookbackBoundary;
+/** UNSEEN + internal date within the last N hours (default 48). Ignores ancient unread backlog. */
+function getUnseenSearchCriteria(): unknown[] {
+  const raw = process.env.IMAP_UNSEEN_MAX_AGE_HOURS ?? "48";
+  const hours = Number(raw);
+  const h = Number.isFinite(hours) && hours > 0 ? hours : 48;
+  const since = new Date(Date.now() - h * 60 * 60 * 1000);
+  return ["UNSEEN", ["SINCE", toImapSinceDateArg(since)]];
+}
+
+function maxUnseenPerPoll(): number {
+  const raw = process.env.IMAP_UNSEEN_MAX_PER_POLL ?? "25";
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 25;
 }
 
 export async function startImapWorker(): Promise<void> {
+  const ageH = process.env.IMAP_UNSEEN_MAX_AGE_HOURS ?? "48";
+  const maxP = process.env.IMAP_UNSEEN_MAX_PER_POLL ?? "25";
   // eslint-disable-next-line no-console
-  console.log("IMAP worker: started (poll interval: 60s)");
+  console.log(
+    `IMAP worker: started (poll ${POLL_INTERVAL_MS}ms, UNSEEN + SINCE last ${ageH}h, max ${maxP} newest/poll)`,
+  );
 
-  // Loop forever (until process exit).
-  // Errors inside each iteration are caught and logged so the worker continues.
   // eslint-disable-next-line no-constant-condition
   while (true) {
     const cycleStartedAt = Date.now();
@@ -56,38 +54,50 @@ export async function startImapWorker(): Promise<void> {
         // eslint-disable-next-line no-console
         console.log('IMAP worker: mailbox "INBOX" opened successfully');
 
-        const lastCheckedAt = getLastCheckedAt();
-        const sinceBoundary = computeSinceBoundary(lastCheckedAt);
-        if (!lastCheckedAt) {
-          const backlog = process.env.IMAP_INITIAL_LOOKBACK_HOURS;
-          // eslint-disable-next-line no-console
-          console.log(
-            `IMAP worker: first poll — ${backlog && Number(backlog) > 0 ? `ingesting backlog up to ${backlog}h` : "only new mail after this run (no inbox backlog)"}`,
-          );
-        }
-        const searchCriteria = ["ALL", ["SINCE", toImapSinceDateArg(sinceBoundary)]];
+        const searchCriteria = getUnseenSearchCriteria();
 
         const fetchOptions = {
-          bodies: [""], // full raw RFC822 body
+          bodies: [""],
           markSeen: false,
         };
 
         // eslint-disable-next-line no-console
         console.log(
-          `IMAP worker: searching with criteria=${JSON.stringify(searchCriteria)} markSeen=${fetchOptions.markSeen} (lastCheckedAt=${lastCheckedAt ? lastCheckedAt.toISOString() : "none"}, lookbackHours=${INITIAL_LOOKBACK_HOURS})`,
+          `IMAP worker: search UNSEEN+SINCE markSeen=${fetchOptions.markSeen} criteria=${JSON.stringify(searchCriteria)}`,
         );
-        // `imap-simple` typings are fairly loose/overloaded; cast to keep the
-        // runtime behavior while satisfying TypeScript.
-        const messages: any[] = await (connection as any).search(
+
+        const rawMessages: any[] = await (connection as any).search(
           searchCriteria,
           fetchOptions,
         );
         // eslint-disable-next-line no-console
         console.log("IMAP worker: search call completed");
-        // eslint-disable-next-line no-console
-        console.log(
-          `IMAP worker: found ${messages.length} message(s) (lastCheckedAt=${lastCheckedAt ? lastCheckedAt.toISOString() : "none"})`,
-        );
+
+        const sorted = [...rawMessages].sort((a, b) => {
+          const da =
+            a.attributes?.date instanceof Date
+              ? a.attributes.date.getTime()
+              : 0;
+          const db =
+            b.attributes?.date instanceof Date
+              ? b.attributes.date.getTime()
+              : 0;
+          return db - da;
+        });
+
+        const limit = maxUnseenPerPoll();
+        const messages = sorted.slice(0, limit);
+        if (sorted.length > messages.length) {
+          // eslint-disable-next-line no-console
+          console.log(
+            `IMAP worker: ${sorted.length} unread in window — processing ${messages.length} newest only`,
+          );
+        } else {
+          // eslint-disable-next-line no-console
+          console.log(
+            `IMAP worker: found ${messages.length} unread message(s) (newest first)`,
+          );
+        }
 
         let processedCount = 0;
 
@@ -106,8 +116,6 @@ export async function startImapWorker(): Promise<void> {
               continue;
             }
 
-            // Inject a stable Message-ID derived from IMAP UID to guarantee orchestrator idempotency.
-            // This avoids reliance on what `mailparser` may or may not extract as `messageId`.
             const injectedMessageId =
               uid ? `Message-ID: <${uid}@imap>\r\n` : "";
 
@@ -128,13 +136,18 @@ export async function startImapWorker(): Promise<void> {
             console.log(
               `IMAP worker: ingested UID=${uid ?? "unknown"} messageId=${mail.messageId ?? "<injected-or-missing>"}`,
             );
+
+            if (uid != null) {
+              await (connection as any).addFlags(uid, "\\Seen");
+              // eslint-disable-next-line no-console
+              console.log(`IMAP worker: marked UID=${uid} as \\Seen`);
+            }
           } catch (err) {
             // eslint-disable-next-line no-console
             console.error("Error handling IMAP message:", err);
           }
         }
 
-        setLastCheckedAt(new Date());
         // eslint-disable-next-line no-console
         console.log(
           `IMAP worker: cycle complete (processed=${processedCount}, elapsedMs=${Date.now() - cycleStartedAt})`,
@@ -147,7 +160,6 @@ export async function startImapWorker(): Promise<void> {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error("IMAP worker error:", err);
-      // do not throw; wait for next interval
     }
 
     // eslint-disable-next-line no-console
@@ -155,4 +167,3 @@ export async function startImapWorker(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
 }
-

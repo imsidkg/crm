@@ -41,8 +41,11 @@ Copy from `apps/backend/.env.example` and set:
 | `IMAP_USER` | Yes | Full email address |
 | `IMAP_PASS` | Yes | App password recommended (Gmail) |
 | `IMAP_ALLOW_SELF_SIGNED` | No | Use `false` for Gmail; `true` only for self-signed TLS |
-| `IMAP_INITIAL_LOOKBACK_HOURS` | No | First poll only: ingest backlog up to N hours (default **0** = new mail only after worker starts) |
+| `IMAP_UNSEEN_MAX_AGE_HOURS` | No | UNSEEN plus **SINCE** this many hours back (default **48**) — skips very old unread backlog |
+| `IMAP_UNSEEN_MAX_PER_POLL` | No | Process at most this many unread per poll, **newest first** (default **25**) |
 | `PORT` | No | Defaults to `3001` |
+
+The IMAP worker searches **INBOX** for **UNSEEN** messages in the **SINCE** window, sorts by server internal date (newest first), processes up to the per-poll cap, then marks each successful ingest `\\Seen`.
 
 ### DB package — `packages/db/.env`
 
@@ -162,7 +165,7 @@ Expect health `200` and leads JSON with `data` and `pagination`. If you see `500
 
 ## 9. Known limitations (this repo)
 
-- **Outbound SMTP:** Replies may be **queued** in the database; a dedicated SMTP sender service is not part of the minimal snapshot. Focus E2E validation on **inbound → pipeline → UI**.
+- **Outbound SMTP:** Set `EMAIL_FROM` (must match the mailbox user, e.g. same as `IMAP_USER`) and either `SMTP_*` or reuse **`IMAP_USER` / `IMAP_PASS`**. The **IMAP worker** loads `apps/backend/.env` via `loadEnv.ts`. If mail stays **`pending_send`**, fix env and run `pnpm --filter server run resend-pending-outbound` to retry. Try `SMTP_PORT=587` if `465` is blocked.
 - **Auth:** API routes are not behind authentication in the documented setup; do not expose raw to the public internet without adding auth and network controls.
 
 ---

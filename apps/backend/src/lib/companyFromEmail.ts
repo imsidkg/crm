@@ -19,20 +19,20 @@ const SKIP_SUBDOMAIN_LABELS = new Set([
   "hello",
 ]);
 
-/** Consumer domains → display name (title case). */
-const PUBLIC_MAIL_DISPLAY: Record<string, string> = {
-  "gmail.com": "Gmail",
-  "googlemail.com": "Gmail",
-  "yahoo.com": "Yahoo",
-  "yahoo.co.in": "Yahoo",
-  "hotmail.com": "Hotmail",
-  "outlook.com": "Outlook",
-  "live.com": "Live",
-  "icloud.com": "iCloud",
-  "proton.me": "Proton",
-  "protonmail.com": "Proton",
-  "msn.com": "Msn",
-};
+/** Consumer / webmail domains — no meaningful org name on the domain; use body/signature instead. */
+const CONSUMER_MAIL_HOSTS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "yahoo.co.in",
+  "hotmail.com",
+  "outlook.com",
+  "live.com",
+  "icloud.com",
+  "proton.me",
+  "protonmail.com",
+  "msn.com",
+]);
 
 function extractHost(email: string): string | null {
   const cleaned = email.replace(/[<>]/g, "").trim();
@@ -84,8 +84,7 @@ export function companyNameFromEmail(email: string): string | null {
   const host = extractHost(email);
   if (!host) return null;
 
-  const direct = PUBLIC_MAIL_DISPLAY[host];
-  if (direct) return direct;
+  if (CONSUMER_MAIL_HOSTS.has(host)) return null;
 
   const parts = host.split(".").filter(Boolean);
   if (parts.length < 2) return capitalizeCompanyLabel(parts[0] ?? "");

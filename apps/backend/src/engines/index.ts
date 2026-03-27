@@ -229,6 +229,9 @@ export function policyEngine(intent: LeadIntent): PolicyResult {
 export function scoringEngine(
   intent: LeadIntent,
   policy: PolicyResult,
+  opts?: {
+    classification?: "sales_new" | "support" | "non_fit" | "other";
+  },
 ): ScoringResult {
   const quantity = intent.quantity;
   const companySize = intent.companySize;
@@ -249,7 +252,7 @@ export function scoringEngine(
     score += 20;
   }
 
-  // Urgency bucket
+  // Urgency bucket (far deadlines are still valid B2B leads — avoid scoring them as "cold")
   if (days == null) {
     score += 2;
   } else if (days <= 7) {
@@ -259,7 +262,7 @@ export function scoringEngine(
   } else if (days <= 30) {
     score += 5;
   } else {
-    score += 0;
+    score += 8;
   }
 
   // Company size
@@ -273,9 +276,22 @@ export function scoringEngine(
     score += 15;
   }
 
-  // Policy fit adjustments
+  // Qualified sales thread with concrete SKU + volume is inherently warmer than generic mail.
+  if (
+    opts?.classification === "sales_new" &&
+    intent.productType &&
+    intent.productType !== "other" &&
+    quantity != null &&
+    quantity >= 10
+  ) {
+    score += 18;
+  } else if (opts?.classification === "sales_new" && quantity != null && quantity >= 50) {
+    score += 12;
+  }
+
+  // Policy fit adjustments (tight = missing fields, not necessarily a bad lead)
   if (policy.fitStatus === "tight") {
-    score -= 5;
+    score -= 2;
   } else if (policy.fitStatus === "no_fit") {
     score = Math.min(score, 5);
   }
