@@ -1,0 +1,65 @@
+# See https://help.github.com/articles/ignoring-files/
+
+# --- Dependencies ---
+node_modules/
+
+# Yarn Plug'n'Play (not used by this repo; harmless if added later)
+.pnp
+.pnp.js
+.pnp.*
+
+# --- Environment & secrets ---
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# --- Turborepo ---
+.turbo
+
+# --- Build outputs (Next.js, tsc, all packages) ---
+dist/
+build/
+out/
+.next/
+*.tsbuildinfo
+
+# --- TypeScript / tooling caches ---
+.eslintcache
+.prettiercache
+*.tgz
+
+# --- Testing & coverage ---
+coverage/
+.nyc_output/
+*.lcov
+
+# --- Logs & debug ---
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# --- Deploy / hosting ---
+.vercel
+.netlify
+
+# --- IDE & editors ---
+.idea/
+*.swp
+*.swo
+*~
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- Certificates & keys ---
+*.pem
+*.p12
+*.key
+.pnpm-store/*
