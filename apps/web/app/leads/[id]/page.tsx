@@ -69,7 +69,7 @@ type LeadDetailResponse = {
 };
 
 type LeadDetailPageProps = {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 };
 
 function formatDate(value: unknown) {
@@ -87,6 +87,8 @@ function formatMaybeNumber(value: unknown) {
 export default async function LeadDetailPage({
   params,
 }: LeadDetailPageProps) {
+  const { id } = await params;
+
   const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
   if (!backendUrl) {
     return (
@@ -96,7 +98,7 @@ export default async function LeadDetailPage({
     );
   }
 
-  const res = await fetch(`${backendUrl}/api/leads/${params.id}`, {
+  const res = await fetch(`${backendUrl}/api/leads/${id}`, {
     cache: "no-store",
   });
 
@@ -125,7 +127,7 @@ export default async function LeadDetailPage({
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <Link
           href="/leads"
-          className="text-sm text-primary border-b border-primary pb-1"
+          className="font-label border-b-2 border-black pb-1 text-sm font-semibold tracking-tight text-black"
         >
           Back to leads
         </Link>
@@ -140,7 +142,7 @@ export default async function LeadDetailPage({
             <div className="text-xs uppercase tracking-widest text-outline">
               Lead meta
             </div>
-            <h1 className="font-headline text-3xl font-bold mt-2">
+            <h1 className="font-headline mt-2 text-3xl font-light tracking-tight text-on-surface">
               {lead.companyName ?? "Unknown company"}
             </h1>
             <div className="mt-4 space-y-2 text-sm">

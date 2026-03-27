@@ -2,20 +2,17 @@ import { BrandLogo } from "../../components/BrandLogo";
 
 export default function DashboardPage() {
   return (
-    <div className="bg-surface font-body text-on-surface">
+    <div className="bg-surface font-body text-on-surface selection:bg-primary/30 selection:text-on-surface">
       <div className="flex min-h-screen flex-col lg:flex-row">
         <aside className="w-full border-b border-outline-variant/30 bg-surface-container-low p-6 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r">
           <div className="px-2">
-            <BrandLogo
-              href="/"
-              textClassName="text-xl font-bold tracking-tight text-on-surface"
-            />
+            <BrandLogo href="/" />
           </div>
 
-          <nav className="mt-8 grid gap-1 lg:space-y-1">
+          <nav className="mt-8 grid gap-1 font-label text-sm lg:space-y-1">
             <a
-              className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 font-semibold text-on-primary"
-              href="#"
+              className="flex items-center gap-3 rounded-xl bg-black px-4 py-3 font-semibold text-white shadow-lg shadow-black/10"
+              href="/dashboard"
             >
               <span
                 className="material-symbols-outlined"
@@ -27,7 +24,7 @@ export default function DashboardPage() {
             </a>
             <a
               className="flex items-center gap-3 rounded-xl px-4 py-3 text-on-surface-variant transition-colors hover:bg-surface-container"
-              href="#"
+              href="/leads"
             >
               <span className="material-symbols-outlined">group</span>
               <span>Leads</span>
@@ -72,7 +69,7 @@ export default function DashboardPage() {
                   search
                 </span>
                 <input
-                  className="w-full rounded-xl border-none bg-surface-container-high py-2.5 pl-12 pr-4 text-sm transition-all focus:bg-surface-container-highest focus:ring-2 focus:ring-primary/40"
+                  className="font-body w-full rounded-xl border-none bg-surface-container-high py-2.5 pl-12 pr-4 text-sm transition-all focus:bg-surface-container-highest focus:ring-2 focus:ring-primary/40"
                   placeholder="Search leads, pipelines or emails..."
                   type="text"
                 />
@@ -103,44 +100,52 @@ export default function DashboardPage() {
           <div className="space-y-10 p-6 lg:p-10">
             <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-xl border-b-4 border-primary bg-surface-container-lowest p-6 shadow-sm">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                <p className="font-label mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                   Active Leads
                 </p>
                 <div className="flex items-end justify-between">
-                  <h3 className="text-3xl font-bold tracking-tight">1,284</h3>
+                  <h3 className="font-headline text-3xl font-light tracking-tight text-on-surface">
+                    1,284
+                  </h3>
                   <span className="rounded-lg bg-primary px-2 py-1 text-sm font-bold text-on-surface">
                     +12.4%
                   </span>
                 </div>
               </div>
               <div className="rounded-xl border-b-4 border-secondary bg-surface-container-lowest p-6 shadow-sm">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                <p className="font-label mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                   Qualified This Week
                 </p>
                 <div className="flex items-end justify-between">
-                  <h3 className="text-3xl font-bold tracking-tight">42</h3>
+                  <h3 className="font-headline text-3xl font-light tracking-tight text-on-surface">
+                    42
+                  </h3>
                   <span className="rounded-lg bg-error-container/30 px-2 py-1 text-sm font-bold text-error">
                     -5.2%
                   </span>
                 </div>
               </div>
               <div className="rounded-xl border-b-4 border-primary bg-surface-container-lowest p-6 shadow-sm">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                <p className="font-label mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                   Pipeline Value
                 </p>
                 <div className="flex items-end justify-between">
-                  <h3 className="text-3xl font-bold tracking-tight">$4.2M</h3>
+                  <h3 className="font-headline text-3xl font-light tracking-tight text-on-surface">
+                    $4.2M
+                  </h3>
                   <span className="rounded-lg bg-primary px-2 py-1 text-sm font-bold text-on-surface">
                     +18%
                   </span>
                 </div>
               </div>
               <div className="rounded-xl border-b-4 border-secondary bg-surface-container-lowest p-6 shadow-sm">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                <p className="font-label mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                   AI Confidence Avg
                 </p>
                 <div className="flex items-end justify-between">
-                  <h3 className="text-3xl font-bold tracking-tight">92%</h3>
+                  <h3 className="font-headline text-3xl font-light tracking-tight text-on-surface">
+                    92%
+                  </h3>
                   <span className="rounded-lg bg-secondary px-2 py-1 text-sm font-bold text-on-surface">
                     +2%
                   </span>
@@ -151,10 +156,10 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 gap-8 xl:grid-cols-12">
               <div className="space-y-6 xl:col-span-8">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-2xl font-bold tracking-tight">
+                  <h2 className="font-headline text-2xl font-light tracking-tight text-on-surface">
                     Pipeline Snapshot
                   </h2>
-                  <button className="flex items-center gap-1 text-sm font-bold text-on-surface hover:underline">
+                  <button className="font-label flex items-center gap-1 text-sm font-semibold text-black hover:underline">
                     View All{" "}
                     <span className="material-symbols-outlined text-sm">
                       arrow_forward

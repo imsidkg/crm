@@ -7,6 +7,7 @@ import { getLastCheckedAt, setLastCheckedAt } from "./state.js";
 import { handleInboundEmail } from "../orchestrator.js";
 
 const POLL_INTERVAL_MS = 60_000; // 60 seconds
+/** After the first poll, use this lookback window so we do not miss mail if the worker was down. */
 const INITIAL_LOOKBACK_HOURS = 0.5;
 
 function toImapSinceDateArg(date: Date): string {
@@ -15,9 +16,17 @@ function toImapSinceDateArg(date: Date): string {
 }
 
 function computeSinceBoundary(lastCheckedAt: Date | null): Date {
+  if (!lastCheckedAt) {
+    // First run: do not ingest historical INBOX mail; only messages arriving after this
+    // moment (next polls use lastCheckedAt). Optional backlog via env for testing.
+    const backlogHours = Number(process.env.IMAP_INITIAL_LOOKBACK_HOURS ?? "");
+    if (Number.isFinite(backlogHours) && backlogHours > 0) {
+      return new Date(Date.now() - backlogHours * 60 * 60 * 1000);
+    }
+    return new Date();
+  }
   const lookbackMs = INITIAL_LOOKBACK_HOURS * 60 * 60 * 1000;
   const lookbackBoundary = new Date(Date.now() - lookbackMs);
-  if (!lastCheckedAt) return lookbackBoundary;
   return lastCheckedAt > lookbackBoundary ? lastCheckedAt : lookbackBoundary;
 }
 
@@ -49,6 +58,13 @@ export async function startImapWorker(): Promise<void> {
 
         const lastCheckedAt = getLastCheckedAt();
         const sinceBoundary = computeSinceBoundary(lastCheckedAt);
+        if (!lastCheckedAt) {
+          const backlog = process.env.IMAP_INITIAL_LOOKBACK_HOURS;
+          // eslint-disable-next-line no-console
+          console.log(
+            `IMAP worker: first poll — ${backlog && Number(backlog) > 0 ? `ingesting backlog up to ${backlog}h` : "only new mail after this run (no inbox backlog)"}`,
+          );
+        }
         const searchCriteria = ["ALL", ["SINCE", toImapSinceDateArg(sinceBoundary)]];
 
         const fetchOptions = {

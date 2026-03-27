@@ -41,6 +41,7 @@ Copy from `apps/backend/.env.example` and set:
 | `IMAP_USER` | Yes | Full email address |
 | `IMAP_PASS` | Yes | App password recommended (Gmail) |
 | `IMAP_ALLOW_SELF_SIGNED` | No | Use `false` for Gmail; `true` only for self-signed TLS |
+| `IMAP_INITIAL_LOOKBACK_HOURS` | No | First poll only: ingest backlog up to N hours (default **0** = new mail only after worker starts) |
 | `PORT` | No | Defaults to `3001` |
 
 ### DB package — `packages/db/.env`
@@ -133,7 +134,7 @@ Expect health `200` and leads JSON with `data` and `pagination`. If you see `500
 4. Open `http://localhost:3000/leads` — a new lead row should appear (or refresh after a minute).
 5. Click a lead → `http://localhost:3000/leads/<id>` — confirm timeline, qualification, events, and quote when generated.
 
-**Gmail tips:** enable IMAP, use 2FA + **App Password**, and keep `IMAP_ALLOW_SELF_SIGNED=false`.
+**Gmail tips:** enable IMAP, use 2FA + **App Password**. Keep `IMAP_ALLOW_SELF_SIGNED=false` when connecting straight to Gmail. If you see **`DEPTH_ZERO_SELF_SIGNED_CERT`** (proxy, antivirus TLS inspection, or unusual network path), set `IMAP_ALLOW_SELF_SIGNED=true` in `apps/backend/.env` for local dev only, then restart the worker.
 
 ---
 
@@ -153,7 +154,7 @@ Expect health `200` and leads JSON with `data` and `pagination`. If you see `500
 |--------|----------------|
 | `tsx` / `next` not found | Run `pnpm install` from repo root |
 | `/api/leads` 500 | Run `db:migrate`; same `DATABASE_URL` in backend and `packages/db` |
-| Worker IMAP errors | Host/port, app password, firewall; try `IMAP_ALLOW_SELF_SIGNED` only if you trust the cert |
+| Worker IMAP errors | Host/port, app password, firewall; `DEPTH_ZERO_SELF_SIGNED_CERT` → set `IMAP_ALLOW_SELF_SIGNED=true` (dev only) or fix TLS/proxy; on Node 22+ you can try `NODE_OPTIONS=--use-system-ca` |
 | No lead after email | Worker running? Mail in `INBOX`? `OPENAI_API_KEY` set? Check worker/API logs |
 | Web cannot reach API | `NEXT_PUBLIC_BACKEND_URL` must match backend URL (include port) |
 

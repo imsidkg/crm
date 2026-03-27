@@ -23,7 +23,7 @@ export async function runAnalysisAgent(
 ): Promise<AnalysisResult> {
   const { email, conversationSummary, currentLead } = input;
 
-  return callAgentWithRetry({
+  const parsed = await callAgentWithRetry({
     schema: AnalysisResultSchema,
     buildMessages: (errorContext) => {
       const systemPrompt = `
@@ -55,5 +55,10 @@ ${errorContext ? `The previous response did not pass validation:\n${errorContext
       ];
     },
   });
+
+  return {
+    ...parsed,
+    leadIntent: parsed.leadIntent ?? { contactEmail: email.fromEmail },
+  };
 }
 

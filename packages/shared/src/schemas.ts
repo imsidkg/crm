@@ -22,7 +22,8 @@ export const LeadIntentSchema = z.object({
 
 export const AnalysisResultSchema = z.object({
   classification: z.enum(["sales_new", "support", "non_fit", "other"]),
-  leadIntent: LeadIntentSchema,
+  /** Model may return null for newsletters / non-sales mail; callers normalize. */
+  leadIntent: LeadIntentSchema.nullable(),
   rawSignals: z
     .object({
       mentionedProducts: z.array(z.string()).optional(),

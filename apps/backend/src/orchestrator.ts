@@ -19,6 +19,7 @@ import {
   policyEngine,
   scoringEngine,
 } from "./engines/index.js";
+import { companyNameFromEmail } from "./lib/companyFromEmail.js";
 
 type ConversationContext = {
   leadId: string;
@@ -415,6 +416,10 @@ export async function handleInboundEmail(rawEmail: ParsedMail): Promise<void> {
     const analysisInputDuration = toMs(analysisInputStart, Date.now());
 
     const mergedLeadIntent = mergeLeadIntent(existingLeadIntent, analysisResult.leadIntent);
+    const domainCompany = companyNameFromEmail(fromEmail);
+    if (domainCompany) {
+      mergedLeadIntent.companyName = domainCompany;
+    }
 
     lastStage = "question";
     const requiredFieldsDescription =
